@@ -29,7 +29,10 @@ export function normalizeHex(value: unknown): string | null {
 
 /** Ensures a skill filename is safe and always ends with `.md`. */
 export function sanitizeSkillFilename(raw: string, fallbackTitle = 'skill'): string {
-  const cleaned = raw.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+  const withoutControls = Array.from(raw.trim(), (ch) =>
+    ch.charCodeAt(0) < 32 ? '-' : ch,
+  ).join('')
+  const cleaned = withoutControls.replace(/[\\/:*?"<>|]/g, '-')
   const base =
     cleaned ||
     fallbackTitle
