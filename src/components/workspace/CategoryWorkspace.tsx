@@ -135,8 +135,16 @@ export function CategoryWorkspace({
           </h1>
           <p className="mt-3 text-muted">{cat.subtitle}</p>
         </div>
-        <button type="button" className="solid-action" onClick={onOpenAdd}>
-          <Icon name="plus" /> Add entry
+        <button
+          type="button"
+          className="solid-action add-entry-btn"
+          aria-label="Add entry"
+          onClick={onOpenAdd}
+        >
+          <span className="add-entry-label">Add entry</span>
+          <span className="add-entry-icon" aria-hidden="true">
+            <Icon name="plus" size={20} />
+          </span>
         </button>
       </div>
 

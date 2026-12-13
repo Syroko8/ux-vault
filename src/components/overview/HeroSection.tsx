@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import owl from '../../assets/ux-vault-owl.png'
 import { Icon } from '../ui/Icon'
 
@@ -111,6 +111,28 @@ interface HeroSectionProps {
 
 /** Studio-dark landing hero with blur-to-sharp ASCII owl framing and staggered entrance copy. */
 export function HeroSection({ total }: HeroSectionProps) {
+  function handleExploreClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
+      return
+    }
+    event.preventDefault()
+    window.history.pushState(null, '', '#categories')
+    const target = document.getElementById('categories')
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth',
+      block: 'start',
+    })
+  }
+
   return (
     <section className="hero" aria-labelledby="view-title">
       <div className="wrap hero-grid">
@@ -130,7 +152,7 @@ export function HeroSection({ total }: HeroSectionProps) {
             UX Vault is a quiet creative workspace for curated typefaces, tactile UI
             components, exportable AI web dev skills, and color palettes.
           </p>
-          <a className="explore" href="#categories">
+          <a className="explore" href="#categories" onClick={handleExploreClick}>
             <span>Explore categories</span>
             <span className="explore-arrow">
               <Icon name="down" size={17} />
