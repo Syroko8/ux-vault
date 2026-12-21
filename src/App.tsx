@@ -65,6 +65,10 @@ export default function App() {
   const restoreFocusRef = useRef(false)
 
   const view: RouteView = ROUTE_IDS.find((id) => id === route.hash) ?? 'overview'
+  // The landing is an immersive, always-dark stage over the WebGL owl: no navbar, dark tokens.
+  const isLanding = view === 'overview'
+  const showNavbar = !isLanding
+  const activeTheme: Theme = isLanding ? 'dark' : theme
   const counts = Object.fromEntries(
     CATEGORIES.map((c) => [
       c.id,
@@ -75,7 +79,7 @@ export default function App() {
     overlay && 'id' in overlay
       ? library.items.find((item) => item.id === overlay.id)
       : undefined
-  const rawAccent = accent.selected === 'orange' ? orange(theme) : accent.selected
+  const rawAccent = accent.selected === 'orange' ? orange(activeTheme) : accent.selected
 
   useEffect(() => {
     function handleHash() {
@@ -202,27 +206,29 @@ export default function App() {
   return (
     <div
       className="app"
-      data-theme={theme}
-      style={accentTokens(rawAccent, theme) as CSSProperties}
+      data-theme={activeTheme}
+      style={accentTokens(rawAccent, activeTheme) as CSSProperties}
     >
-      <Navbar
-        activeView={view}
-        theme={theme}
-        rawAccent={rawAccent}
-        menuOpen={menuOpen}
-        onToggleMenu={() => setMenuOpen((prev) => !prev)}
-        onCloseMenu={() => setMenuOpen(false)}
-        onSameRouteClick={handleSameRouteClick}
-        onOpenAccent={(trigger) => openOverlay({ kind: 'accent' }, trigger)}
-        onToggleTheme={() => {
-          const nextTheme: Theme = theme === 'light' ? 'dark' : 'light'
-          setTheme(nextTheme)
-          if (!writeLocal(themeKey, nextTheme)) {
-            notify('Theme changed for this session only.')
-          }
-        }}
-        onOpenAdd={(trigger) => openOverlay({ kind: 'add' }, trigger)}
-      />
+      {showNavbar && (
+        <Navbar
+          activeView={view}
+          theme={theme}
+          rawAccent={rawAccent}
+          menuOpen={menuOpen}
+          onToggleMenu={() => setMenuOpen((prev) => !prev)}
+          onCloseMenu={() => setMenuOpen(false)}
+          onSameRouteClick={handleSameRouteClick}
+          onOpenAccent={(trigger) => openOverlay({ kind: 'accent' }, trigger)}
+          onToggleTheme={() => {
+            const nextTheme: Theme = theme === 'light' ? 'dark' : 'light'
+            setTheme(nextTheme)
+            if (!writeLocal(themeKey, nextTheme)) {
+              notify('Theme changed for this session only.')
+            }
+          }}
+          onOpenAdd={(trigger) => openOverlay({ kind: 'add' }, trigger)}
+        />
+      )}
 
       <main>
         {view === 'overview' ? (
