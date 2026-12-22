@@ -55,15 +55,21 @@ const SHOCK_LIFE = 0.75;
 /*
  * Coreografía del scroll (sobre `smoothScroll`, 0 → 1), en fases separadas:
  *   0.00 – 0.32  Reposo: el título se desvanece (0 – 0.22) y el búho queda quieto e intacto un poco más.
- *   0.32 – 0.80  Vuelo 3D: la cámara avanza y las partículas se expanden radialmente más allá de la lente.
- *   0.80 – 1.00  Asentamiento: las partículas decaen en un polvo ambiental tenue.
- * El morph de categoría solo se permite en la fase de asentamiento.
+ *   0.32 – 0.80  Vuelo 3D (modo 'owl'): zoom puro; cada partícula sale estrictamente hacia fuera y
+ *                hacia la cámara, disolviéndose en los bordes (viñeta) y desvaneciéndose al final.
+ *   0.80 – 1.00  Polvo (modo 'dust'): al cruzar 0.80 las partículas, ya invisibles, se recolocan de golpe
+ *                en el campo de polvo y aparecen con un fundido. Sin mezclas entre búho y polvo,
+ *                así ninguna partícula cruza la pantalla.
+ * Al volver a 'owl' (scroll hacia arriba) se colocan en su posición expandida y entran desde los bordes.
+ * El morph de categoría solo se permite en modo 'dust'.
  */
 const PHASE_FLY_START = 0.32;
 const PHASE_FLY_END = 0.8;
 const SCROLL_DAMPING = 4.5;
 const AMBIENT_DIM = 0.2; // brillo del polvo de fondo
 const MORPH_DIM = 0.62;  // brillo del emblema de categoría (sutil tras las tarjetas)
+const OWL_FADE_SPAN = 0.06;  // el vuelo se desvanece en [FLY_END - span, FLY_END] antes del cambio de modo
+const DUST_FADE_SPAN = 0.1;  // el polvo aparece en [FLY_END, FLY_END + span] tras el cambio de modo
 
 const DEFAULT_EYES: EyeSpot[] = [
   { x: 0.28, y: 0.50, radius: 0.085 },
@@ -87,6 +93,7 @@ uniform float uEyeBlink;
 uniform float uEyeGlow;
 uniform float uGlobalDim;
 uniform float uMorphAmount;
+uniform float uVignette; // 0..1: disolución radial en los bordes de pantalla durante el vuelo
 
 out float vGlyph;
 out vec3 vColor;
@@ -179,6 +186,11 @@ void main() {
   // Atenuación en modo polvo ambiental / partículas de halo
   float roleVis = mix(1.0, aMeta.w, uMorphAmount * 0.75);
   vAlpha = nearFade * uGlobalDim * roleVis * (0.32 + 0.68 * lum);
+
+  // Viñeta radial: los caracteres se disuelven al llegar a los bordes en vez de desaparecer de golpe
+  vec2 ndc = clip.xy / max(clip.w, 1e-4);
+  float edgeFade = 1.0 - smoothstep(0.62, 1.02, length(ndc));
+  vAlpha *= mix(1.0, edgeFade, uVignette);
 
   float sizePx = (uPointScale / max(clip.w, 0.25)) * (0.82 + 0.38 * lum + 0.28 * energy);
   gl_PointSize = clamp(sizePx, 3.0, 54.0);
@@ -689,6 +701,8 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
     let lastCategory: Exclude<VaultCategory, 'none'> = 'typography';
     // Scroll suavizado con amortiguación exponencial: nunca se usa el valor crudo en los objetivos.
     let smoothScroll = -1;
+    // Modo de escena: 'owl' (reposo + vuelo) o 'dust' (polvo de fondo + morph). El cambio es un salto invisible.
+    let sceneMode: 'owl' | 'dust' = 'owl';
     // El morph solo actúa cuando el vuelo ha terminado, para que los objetivos no compitan.
     const effectiveCategory = (): VaultCategory =>
       smoothScroll >= PHASE_FLY_END ? latest.current.activeCategory ?? 'none' : 'none';
@@ -705,7 +719,7 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
 
       for (const k of [
         'uViewProj', 'uShift', 'uTime', 'uPulseSpeed', 'uPointScale',
-        'uGlyphCount', 'uAtlas', 'uEyeBlink', 'uEyeGlow', 'uGlobalDim', 'uMorphAmount',
+        'uGlyphCount', 'uAtlas', 'uEyeBlink', 'uEyeGlow', 'uGlobalDim', 'uMorphAmount', 'uVignette',
       ]) {
         uni[k] = gl.getUniformLocation(prog, k);
       }
@@ -822,6 +836,38 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
     const stepPhysics = () => {
       if (!cloud) return;
       const scroll = smoothScroll < 0 ? 0 : smoothScroll;
+      const { count, homeOwl, homeDust, meta, categories } = cloud;
+
+      // Cambio de modo: recolocación instantánea mientras todo está invisible (fundidos en `draw`)
+      const nextMode = scroll >= PHASE_FLY_END ? 'dust' : 'owl';
+      if (nextMode !== sceneMode) {
+        sceneMode = nextMode;
+        for (let i = 0; i < count; i++) {
+          const i3 = i * 3;
+          const i4 = i * 4;
+          const rnd = meta[i4 + 1];
+          if (sceneMode === 'dust') {
+            posEnergy[i4] = homeDust[i3] + Math.sin(simTime * 0.3 + rnd * 12) * 0.14;
+            posEnergy[i4 + 1] = homeDust[i3 + 1] + Math.cos(simTime * 0.25 + rnd * 9) * 0.12;
+            posEnergy[i4 + 2] = homeDust[i3 + 2];
+          } else {
+            // Posición totalmente expandida del vuelo (local = 1): entrarán desde los bordes
+            const ox = homeOwl[i3], oy = homeOwl[i3 + 1], oz = homeOwl[i3 + 2];
+            const radial = Math.hypot(ox, oy) || 0.001;
+            const burst = 1.35 + rnd * 1.1;
+            posEnergy[i4] = ox + (ox / radial) * burst;
+            posEnergy[i4 + 1] = oy + (oy / radial) * burst;
+            posEnergy[i4 + 2] = oz + 2.1 + rnd * 1.6;
+            morphAmount = 0;
+          }
+          posEnergy[i4 + 3] = 0;
+          vel[i3] = 0;
+          vel[i3 + 1] = 0;
+          vel[i3 + 2] = 0;
+        }
+        shocks = [];
+      }
+
       const activeCat = effectiveCategory();
       if (activeCat !== 'none') lastCategory = activeCat;
 
@@ -831,9 +877,8 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
       // Expansión radial monótona: las partículas pasan más allá de la lente y no regresan al búho.
       // Lineal (no smoothstep) para que el flujo escalonado llegue hasta el final de la fase.
       const tunnel = clamp((scroll - PHASE_FLY_START) / (PHASE_FLY_END - PHASE_FLY_START), 0, 1);
-      const settle = smoothstep(PHASE_FLY_END, 1, scroll);
+      const dustMode = sceneMode === 'dust';
 
-      const { count, homeOwl, homeDust, meta, categories } = cloud;
       const catArr = categories[lastCategory];
 
       shocks = shocks.filter((s) => simTime - s.at < SHOCK_LIFE);
@@ -847,33 +892,29 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
         const i4 = i * 4;
         const rnd = meta[i4 + 1];
 
-        // 1. Posición objetivo: Búho -> Túnel (atravesar) -> Polvo ambiental -> Categoría en hover
-        const ox = homeOwl[i3];
-        const oy = homeOwl[i3 + 1];
-        const oz = homeOwl[i3 + 2];
+        // 1. Posición objetivo: modo 'owl' (búho → vuelo) o modo 'dust' (polvo → categoría en hover)
+        let tx: number, ty: number, tz: number;
+        if (!dustMode) {
+          const ox = homeOwl[i3];
+          const oy = homeOwl[i3 + 1];
+          const oz = homeOwl[i3 + 2];
+          const radial = Math.hypot(ox, oy) || 0.001;
+          // Vuelo escalonado y estrictamente hacia fuera (+ hacia la cámara): un zoom puro,
+          // cada partícula cruza el borde en un momento distinto según `rnd`.
+          // Inicio repartido hasta casi el final para que el flujo dure hasta el fundido de salida.
+          const local = smoothstep(rnd * 0.86, rnd * 0.86 + 0.14, tunnel);
+          const burst = local * (1.35 + rnd * 1.1);
+          tx = ox + (ox / radial) * burst;
+          ty = oy + (oy / radial) * burst;
+          tz = oz + local * (2.1 + rnd * 1.6);
+        } else {
+          // Deriva lenta en modo polvo ambiental
+          tx = homeDust[i3] + Math.sin(simTime * 0.3 + rnd * 12) * 0.14;
+          ty = homeDust[i3 + 1] + Math.cos(simTime * 0.25 + rnd * 9) * 0.12;
+          tz = homeDust[i3 + 2];
+        }
 
-        const radial = Math.hypot(ox, oy) || 0.001;
-        // Vuelo escalonado: cada partícula cruza la lente en un momento distinto (según `rnd`),
-        // así el campo fluye de forma continua en vez de vaciarse de golpe.
-        const local = smoothstep(rnd * 0.75, rnd * 0.75 + 0.25, tunnel);
-        const burst = local * (1.35 + rnd * 1.1);
-        const flyX = ox + (ox / radial) * burst;
-        const flyY = oy + (oy / radial) * burst;
-        const flyZ = oz + local * (2.1 + rnd * 1.6);
-
-        // Deriva lenta en modo polvo ambiental
-        const dx = homeDust[i3] + Math.sin(simTime * 0.3 + rnd * 12) * 0.14;
-        const dy = homeDust[i3 + 1] + Math.cos(simTime * 0.25 + rnd * 9) * 0.12;
-        const dz = homeDust[i3 + 2];
-
-        // Una vez que la partícula ha cruzado la lente, empieza a derivar hacia su posición de polvo,
-        // de modo que el campo se aclara hacia el polvo en vez de quedarse en negro hasta la fase 3.
-        const toDust = Math.max(settle, smoothstep(0.85, 1, local));
-        let tx = flyX * (1 - toDust) + dx * toDust;
-        let ty = flyY * (1 - toDust) + dy * toDust;
-        let tz = flyZ * (1 - toDust) + dz * toDust;
-
-        if (morphAmount > 0.001) {
+        if (dustMode && morphAmount > 0.001) {
           tx = tx * (1 - morphAmount) + catArr[i3] * morphAmount;
           ty = ty * (1 - morphAmount) + catArr[i3 + 1] * morphAmount;
           tz = tz * (1 - morphAmount) + catArr[i3 + 2] * morphAmount;
@@ -951,12 +992,19 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
       if (!cloud || !prog || !atlasTex || lost) return;
       const p = latest.current;
       const scroll = smoothScroll < 0 ? 0 : smoothScroll;
-      const settle = smoothstep(PHASE_FLY_END, 1, scroll);
 
-      // Atenuación hasta polvo de fondo muy tenue (para no tapar el texto del menú),
-      // recuperando un brillo moderado al hacer hover en una categoría
-      const settledDim = AMBIENT_DIM + (MORPH_DIM - AMBIENT_DIM) * morphAmount;
-      const globalDim = 1 - settle * (1 - settledDim);
+      // 'owl': brillo pleno que se funde a 0 justo antes del cambio de modo.
+      // 'dust': aparece desde 0 hasta un polvo muy tenue (para no tapar el texto del menú),
+      // recuperando un brillo moderado al hacer hover en una categoría.
+      let globalDim: number;
+      let vignette = 0;
+      if (sceneMode === 'owl') {
+        globalDim = 1 - smoothstep(PHASE_FLY_END - OWL_FADE_SPAN, PHASE_FLY_END, scroll);
+        vignette = smoothstep(PHASE_FLY_START, PHASE_FLY_START + 0.08, scroll);
+      } else {
+        const settledDim = AMBIENT_DIM + (MORPH_DIM - AMBIENT_DIM) * morphAmount;
+        globalDim = smoothstep(PHASE_FLY_END, PHASE_FLY_END + DUST_FADE_SPAN, scroll) * settledDim;
+      }
 
       // Parpadeo natural cada ~4-6 segundos
       let blink = 1;
@@ -1000,6 +1048,7 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
       gl.uniform1f(uni.uEyeGlow, eyeGlow);
       gl.uniform1f(uni.uGlobalDim, globalDim);
       gl.uniform1f(uni.uMorphAmount, morphAmount);
+      gl.uniform1f(uni.uVignette, vignette);
 
       gl.drawArrays(gl.POINTS, 0, cloud.count);
     };
