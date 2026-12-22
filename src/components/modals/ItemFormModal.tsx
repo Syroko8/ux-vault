@@ -1,22 +1,24 @@
 import { useState, type FormEvent } from 'react'
 import {
   CATEGORIES,
-  DEMO_LABELS,
   INITIAL_PALETTE_COLORS,
   SKILL_STARTER_TEMPLATE,
 } from '../../data/seedData'
 import {
   VaultItemSchema,
   createNewTagSchema,
-  normalizeHex,
   sanitizeSkillFilename,
   type CategoryId,
   type DemoType,
   type VaultItem,
 } from '../../schemas/vaultSchema'
 import type { NotifyFn } from '../../utils/clipboard'
-import { Icon } from '../ui/Icon'
+import { FieldError } from '../ui/FieldError'
 import { Modal } from '../ui/Modal'
+import { ComponentFields } from './item-form/ComponentFields'
+import { PaletteFields } from './item-form/PaletteFields'
+import { SkillFields } from './item-form/SkillFields'
+import { TypographyFields } from './item-form/TypographyFields'
 
 interface ItemFormModalProps {
   item?: VaultItem
@@ -94,37 +96,40 @@ export function ItemFormModal({
       createdAt: item?.createdAt ?? Date.now(),
     }
 
-    if (category === 'typography') {
-      return {
-        ...base,
-        category,
-        googleFont: googleFont.trim() || title.trim(),
-        weights,
-        pairing,
+    switch (category) {
+      case 'typography':
+        return {
+          ...base,
+          category,
+          googleFont: googleFont.trim() || title.trim(),
+          weights,
+          pairing,
+        }
+      case 'components':
+        return {
+          ...base,
+          category,
+          demoType,
+          snippet,
+        }
+      case 'skills':
+        return {
+          ...base,
+          category,
+          // An empty or blank filename falls back to one derived from the title.
+          filename: sanitizeSkillFilename(filename, title),
+          code,
+        }
+      case 'palettes':
+        return {
+          ...base,
+          category,
+          colors,
+        }
+      default: {
+        const unhandled: never = category
+        return unhandled
       }
-    }
-    if (category === 'components') {
-      return {
-        ...base,
-        category,
-        demoType,
-        snippet,
-      }
-    }
-    if (category === 'skills') {
-      return {
-        ...base,
-        category,
-        filename: filename.trim()
-          ? sanitizeSkillFilename(filename, title)
-          : sanitizeSkillFilename('', title),
-        code,
-      }
-    }
-    return {
-      ...base,
-      category: 'palettes' as const,
-      colors,
     }
   }
 
@@ -229,6 +234,8 @@ export function ItemFormModal({
     setTagError('')
   }
 
+  const validation = { fieldErrors, clearError, validateField: validateSingleField }
+
   const availableTags = Array.from(
     new Set([...tagsByCategory[category], ...selectedTags]),
   )
@@ -281,239 +288,48 @@ export function ItemFormModal({
             }}
             onBlur={() => validateSingleField('title')}
           />
-          {fieldErrors.title && (
-            <span role="alert" className="text-sm text-accent">
-              {fieldErrors.title}
-            </span>
-          )}
+          <FieldError message={fieldErrors.title} />
         </label>
 
         {category === 'typography' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="form-label">
-              Google Font
-              <input
-                className="field"
-                name="googleFont"
-                placeholder="e.g. Space Grotesk"
-                aria-invalid={!!fieldErrors.googleFont}
-                value={googleFont}
-                onChange={(e) => {
-                  setGoogleFont(e.target.value)
-                  clearError('googleFont')
-                }}
-                onBlur={() => validateSingleField('googleFont')}
-              />
-              {fieldErrors.googleFont && (
-                <span role="alert" className="text-sm text-accent">
-                  {fieldErrors.googleFont}
-                </span>
-              )}
-            </label>
-            <label className="form-label">
-              Weights
-              <input
-                className="field"
-                name="weights"
-                placeholder="400, 600"
-                aria-invalid={!!fieldErrors.weights}
-                value={weights}
-                onChange={(e) => {
-                  setWeights(e.target.value)
-                  clearError('weights')
-                }}
-                onBlur={() => validateSingleField('weights')}
-              />
-              {fieldErrors.weights && (
-                <span role="alert" className="text-sm text-accent">
-                  {fieldErrors.weights}
-                </span>
-              )}
-            </label>
-            <label className="form-label sm:col-span-2">
-              Pairing notes
-              <input
-                className="field"
-                name="pairing"
-                value={pairing}
-                onChange={(e) => {
-                  setPairing(e.target.value)
-                  clearError('pairing')
-                }}
-              />
-            </label>
-          </div>
+          <TypographyFields
+            googleFont={googleFont}
+            weights={weights}
+            pairing={pairing}
+            onGoogleFontChange={setGoogleFont}
+            onWeightsChange={setWeights}
+            onPairingChange={setPairing}
+            {...validation}
+          />
         )}
 
         {category === 'components' && (
-          <>
-            <label className="form-label">
-              Demo
-              <select
-                className="field"
-                name="demoType"
-                value={demoType}
-                onChange={(e) => setDemoType(e.target.value as DemoType)}
-              >
-                {Object.entries(DEMO_LABELS).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="form-label">
-              HTML / Tailwind snippet
-              <textarea
-                className="field font-mono"
-                rows={5}
-                name="snippet"
-                value={snippet}
-                onChange={(e) => setSnippet(e.target.value)}
-              />
-            </label>
-          </>
+          <ComponentFields
+            demoType={demoType}
+            snippet={snippet}
+            onDemoTypeChange={setDemoType}
+            onSnippetChange={setSnippet}
+          />
         )}
 
         {category === 'skills' && (
-          <>
-            <label className="form-label">
-              Import Markdown (.md)
-              <input
-                className="field"
-                type="file"
-                accept=".md,.markdown,text/markdown"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) void importMarkdown(file)
-                  e.target.value = ''
-                }}
-              />
-            </label>
-            <label className="form-label">
-              Filename
-              <input
-                className="field font-mono"
-                name="filename"
-                aria-invalid={!!fieldErrors.filename}
-                value={filename}
-                onChange={(e) => {
-                  setFilename(e.target.value)
-                  clearError('filename')
-                }}
-                onBlur={() => {
-                  if (filename.trim()) {
-                    setFilename(sanitizeSkillFilename(filename, title))
-                  }
-                  validateSingleField('filename')
-                }}
-                placeholder="my-skill.md"
-              />
-              {fieldErrors.filename && (
-                <span role="alert" className="text-sm text-accent">
-                  {fieldErrors.filename}
-                </span>
-              )}
-            </label>
-            <label className="form-label">
-              Markdown source
-              <textarea
-                className="field font-mono"
-                name="code"
-                rows={7}
-                aria-invalid={!!fieldErrors.code}
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value)
-                  clearError('code')
-                }}
-                onBlur={() => validateSingleField('code')}
-              />
-              {fieldErrors.code && (
-                <span role="alert" className="text-sm text-accent">
-                  {fieldErrors.code}
-                </span>
-              )}
-            </label>
-          </>
+          <SkillFields
+            filename={filename}
+            code={code}
+            title={title}
+            onFilenameChange={setFilename}
+            onCodeChange={setCode}
+            onImportMarkdown={importMarkdown}
+            {...validation}
+          />
         )}
 
         {category === 'palettes' && (
-          <fieldset className="space-y-2">
-            <legend className="mb-2 font-semibold">Palette colors (2–6)</legend>
-            {colors.map((color, i) => {
-              const colorErr = fieldErrors[`colors.${i}`]
-              return (
-                <div className="flex flex-wrap items-center gap-2" key={i}>
-                  <input
-                    type="color"
-                    className="color-input"
-                    aria-label={`Pick color ${i + 1}`}
-                    value={normalizeHex(color) ?? '#000000'}
-                    onChange={(e) => {
-                      const next = colors.map((c, index) =>
-                        index === i ? e.target.value.toUpperCase() : c,
-                      )
-                      setColors(next)
-                      clearError(`colors.${i}`)
-                      clearError('colors')
-                    }}
-                  />
-                  <input
-                    className="field min-w-0 flex-1 font-mono"
-                    name={`color-${i}`}
-                    aria-label={`Color ${i + 1} hex code`}
-                    aria-invalid={!!colorErr}
-                    value={color}
-                    onChange={(e) => {
-                      setColors(
-                        colors.map((c, index) => (index === i ? e.target.value : c)),
-                      )
-                      clearError(`colors.${i}`)
-                      clearError('colors')
-                    }}
-                    onBlur={() => validateSingleField(`colors.${i}`)}
-                  />
-                  {colors.length > 2 && (
-                    <button
-                      type="button"
-                      className="icon-action"
-                      aria-label={`Remove color ${i + 1}`}
-                      onClick={() => {
-                        setColors(colors.filter((_, index) => index !== i))
-                        clearError(`colors.${i}`)
-                        clearError('colors')
-                      }}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  )}
-                  {colorErr && (
-                    <span role="alert" className="w-full text-sm text-accent">
-                      {colorErr}
-                    </span>
-                  )}
-                </div>
-              )
-            })}
-            {fieldErrors.colors && (
-              <p role="alert" className="text-sm text-accent">
-                {fieldErrors.colors}
-              </p>
-            )}
-            {colors.length < 6 && (
-              <button
-                type="button"
-                className="control"
-                onClick={() => {
-                  setColors([...colors, '#808080'])
-                  clearError('colors')
-                }}
-              >
-                <Icon name="plus" size={16} /> Add palette color
-              </button>
-            )}
-          </fieldset>
+          <PaletteFields
+            colors={colors}
+            onColorsChange={setColors}
+            {...validation}
+          />
         )}
 
         <label className="form-label">
@@ -528,11 +344,7 @@ export function ItemFormModal({
               clearError('description')
             }}
           />
-          {fieldErrors.description && (
-            <span role="alert" className="text-sm text-accent">
-              {fieldErrors.description}
-            </span>
-          )}
+          <FieldError message={fieldErrors.description} />
         </label>
 
         <fieldset className="space-y-2">
@@ -579,11 +391,7 @@ export function ItemFormModal({
               Add tag
             </button>
           </div>
-          {tagError && (
-            <p role="alert" className="text-sm text-accent">
-              {tagError}
-            </p>
-          )}
+          <FieldError message={tagError} as="p" />
         </fieldset>
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-edge pt-4">

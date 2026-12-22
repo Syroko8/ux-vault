@@ -8,6 +8,7 @@ import {
 } from '../../schemas/vaultSchema'
 import type { NotifyFn } from '../../utils/clipboard'
 import { filterItems, type ItemFilters } from '../../utils/library'
+import { FieldError } from '../ui/FieldError'
 import { Icon } from '../ui/Icon'
 import { TagPill } from '../ui/TagPill'
 import { CategoryCard } from './CategoryCard'
@@ -180,11 +181,7 @@ export function CategoryWorkspace({
             <button type="submit" className="control">
               Save tag
             </button>
-            {tagError && (
-              <p role="alert" className="w-full text-sm text-accent">
-                {tagError}
-              </p>
-            )}
+            <FieldError message={tagError} as="p" fullWidth />
           </form>
         )}
 
