@@ -1,10 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import { Navbar } from './components/layout/Navbar'
-import { AccentModal } from './components/modals/AccentModal'
-import { InspectorModal } from './components/modals/InspectorModal'
-import { ItemFormModal } from './components/modals/ItemFormModal'
+import { AppOverlays } from './components/modals/AppOverlays'
 import { OverviewPage } from './components/overview/OverviewPage'
-import { ConfirmModal } from './components/ui/ConfirmModal'
 import { Toast } from './components/ui/Toast'
 import { CategoryWorkspace } from './components/workspace/CategoryWorkspace'
 import { useAppearance } from './hooks/useAppearance'
@@ -99,60 +96,26 @@ export default function App() {
         )}
       </main>
 
-      {overlay?.kind === 'accent' && (
-        <AccentModal
-          accent={accent}
-          theme={theme}
-          toastMessage={toast}
-          onUpdate={updateAccent}
-          onClose={closeOverlay}
-        />
-      )}
+      <AppOverlays
+        overlay={overlay}
+        activeItem={activeItem}
+        toast={toast}
+        notify={notify}
+        onClose={closeOverlay}
+        onSwitch={switchOverlay}
+        accent={accent}
+        theme={theme}
+        onUpdateAccent={updateAccent}
+        initialCategory={defaultFormCategory(view)}
+        tagsByCategory={library.tagsByCategory}
+        onAddTag={addTag}
+        onSaveItem={saveItem}
+        specimen={specimen}
+        onToggleFavorite={toggleFavorite}
+        onDeleteItem={deleteItem}
+      />
 
-      {(overlay?.kind === 'add' || overlay?.kind === 'edit') && (
-        <ItemFormModal
-          item={activeItem}
-          initialCategory={defaultFormCategory(view)}
-          tagsByCategory={library.tagsByCategory}
-          toastMessage={toast}
-          onAddTag={addTag}
-          notify={notify}
-          onClose={closeOverlay}
-          onSave={(savedItem) => {
-            saveItem(savedItem, activeItem ? 'update' : 'create')
-            closeOverlay()
-          }}
-        />
-      )}
-
-      {overlay?.kind === 'inspect' && activeItem && (
-        <InspectorModal
-          item={activeItem}
-          specimen={specimen}
-          toastMessage={toast}
-          onClose={closeOverlay}
-          onToggleFavorite={() => toggleFavorite(activeItem)}
-          onEdit={() => switchOverlay({ kind: 'edit', id: activeItem.id })}
-          onDelete={() => switchOverlay({ kind: 'delete', id: activeItem.id })}
-          notify={notify}
-        />
-      )}
-
-      {overlay?.kind === 'delete' && activeItem && (
-        <ConfirmModal
-          title="Delete entry?"
-          label="UX Vault / Library"
-          message={`“${activeItem.title}” will be removed from your library.`}
-          confirmLabel="Delete entry"
-          toastMessage={toast}
-          onCancel={() => switchOverlay({ kind: 'inspect', id: activeItem.id })}
-          onConfirm={() => {
-            deleteItem(activeItem.id)
-            closeOverlay()
-          }}
-        />
-      )}
-
+      {/* Open dialogs announce status inline, so the page-level toast yields to them. */}
       {!overlay && <Toast message={toast} />}
     </div>
   )
