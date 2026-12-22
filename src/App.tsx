@@ -1,7 +1,6 @@
 import {
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
   type CSSProperties,
   type MouseEvent,
@@ -15,6 +14,7 @@ import { ConfirmModal } from './components/ui/ConfirmModal'
 import { Toast } from './components/ui/Toast'
 import { CategoryWorkspace } from './components/workspace/CategoryWorkspace'
 import { CATEGORIES_ANCHOR_ID, VIEW_TITLE_ID } from './constants/dom'
+import { useOverlay } from './hooks/useOverlay'
 import { useToast } from './hooks/useToast'
 import { useTypographyFonts } from './hooks/useTypographyFonts'
 import {
@@ -24,7 +24,7 @@ import {
   type VaultItem,
   type VaultLibrary,
 } from './schemas/vaultSchema'
-import { overlayItemId, type OverlayState } from './types/overlay'
+import { overlayItemId } from './types/overlay'
 import type { RouteView } from './types/routing'
 import {
   accentKey,
@@ -62,12 +62,15 @@ export default function App() {
     focus: false,
   }))
   const [menuOpen, setMenuOpen] = useState(false)
-  const [overlay, setOverlay] = useState<OverlayState | null>(null)
+  const {
+    overlay,
+    open: openOverlay,
+    switchTo: switchOverlay,
+    close: closeOverlay,
+    dismiss: dismissOverlay,
+  } = useOverlay()
   const [specimen, setSpecimen] = useState(defaultSpecimen)
   const { toast, notify } = useToast()
-
-  const openerRef = useRef<HTMLElement | null>(null)
-  const restoreFocusRef = useRef(false)
 
   const view: RouteView = resolveView(route.hash)
   // The landing is an immersive, always-dark stage over the WebGL owl: no navbar, dark tokens.
@@ -82,11 +85,11 @@ export default function App() {
     function handleHash() {
       setRoute({ hash: readHash(), focus: true })
       setMenuOpen(false)
-      setOverlay(null)
+      dismissOverlay()
     }
     window.addEventListener('hashchange', handleHash)
     return () => window.removeEventListener('hashchange', handleHash)
-  }, [])
+  }, [dismissOverlay])
 
   useTypographyFonts(library.items)
 
@@ -113,30 +116,6 @@ export default function App() {
         ? message
         : `${message}. Browser storage is unavailable; changes last for this session.`,
     )
-  }
-
-  function openOverlay(
-    next: OverlayState,
-    trigger: HTMLElement | null = document.activeElement as HTMLElement | null,
-  ) {
-    openerRef.current = trigger
-    setOverlay(next)
-  }
-
-  useLayoutEffect(() => {
-    if (overlay || !restoreFocusRef.current) return
-    restoreFocusRef.current = false
-    const previousTrigger = openerRef.current
-    if (previousTrigger?.isConnected && previousTrigger.getClientRects().length) {
-      previousTrigger.focus()
-    } else {
-      document.getElementById(VIEW_TITLE_ID)?.focus({ preventScroll: true })
-    }
-  }, [overlay])
-
-  function closeOverlay() {
-    restoreFocusRef.current = true
-    setOverlay(null)
   }
 
   function handleAddTag(category: CategoryId, input: string): string | null {
@@ -257,8 +236,8 @@ export default function App() {
           toastMessage={toast}
           onClose={closeOverlay}
           onToggleFavorite={() => handleToggleFavorite(activeItem)}
-          onEdit={() => setOverlay({ kind: 'edit', id: activeItem.id })}
-          onDelete={() => setOverlay({ kind: 'delete', id: activeItem.id })}
+          onEdit={() => switchOverlay({ kind: 'edit', id: activeItem.id })}
+          onDelete={() => switchOverlay({ kind: 'delete', id: activeItem.id })}
           notify={notify}
         />
       )}
@@ -270,7 +249,7 @@ export default function App() {
           message={`“${activeItem.title}” will be removed from your library.`}
           confirmLabel="Delete entry"
           toastMessage={toast}
-          onCancel={() => setOverlay({ kind: 'inspect', id: activeItem.id })}
+          onCancel={() => switchOverlay({ kind: 'inspect', id: activeItem.id })}
           onConfirm={() => {
             persistLibrary(withoutItem(library, activeItem.id), 'Entry deleted')
             closeOverlay()
