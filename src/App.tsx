@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useState,
-  type CSSProperties,
-  type MouseEvent,
-} from 'react'
+import { useState, type CSSProperties, type MouseEvent } from 'react'
 import { Navbar } from './components/layout/Navbar'
 import { AccentModal } from './components/modals/AccentModal'
 import { InspectorModal } from './components/modals/InspectorModal'
@@ -13,7 +7,7 @@ import { OverviewPage } from './components/overview/OverviewPage'
 import { ConfirmModal } from './components/ui/ConfirmModal'
 import { Toast } from './components/ui/Toast'
 import { CategoryWorkspace } from './components/workspace/CategoryWorkspace'
-import { CATEGORIES_ANCHOR_ID, VIEW_TITLE_ID } from './constants/dom'
+import { useHashRoute } from './hooks/useHashRoute'
 import { useOverlay } from './hooks/useOverlay'
 import { useToast } from './hooks/useToast'
 import { useTypographyFonts } from './hooks/useTypographyFonts'
@@ -25,7 +19,6 @@ import {
   type VaultLibrary,
 } from './schemas/vaultSchema'
 import { overlayItemId } from './types/overlay'
-import type { RouteView } from './types/routing'
 import {
   accentKey,
   accentTokens,
@@ -48,8 +41,7 @@ import {
   withTag,
   withoutItem,
 } from './utils/library'
-import { prefersReducedMotion } from './utils/motion'
-import { defaultFormCategory, readHash, resolveView } from './utils/routing'
+import { defaultFormCategory } from './utils/routing'
 
 export default function App() {
   const [library, setLibrary] = useState<VaultLibrary>(readLibrary)
@@ -57,10 +49,6 @@ export default function App() {
     readLocal(themeKey) === 'dark' ? 'dark' : 'light',
   )
   const [accent, setAccent] = useState(readAccent)
-  const [route, setRoute] = useState(() => ({
-    hash: readHash(),
-    focus: false,
-  }))
   const [menuOpen, setMenuOpen] = useState(false)
   const {
     overlay,
@@ -69,10 +57,16 @@ export default function App() {
     close: closeOverlay,
     dismiss: dismissOverlay,
   } = useOverlay()
+  // Any navigation closes the mobile menu and drops the open dialog without restoring focus.
+  const { view, reselect } = useHashRoute({
+    onNavigate: () => {
+      setMenuOpen(false)
+      dismissOverlay()
+    },
+  })
   const [specimen, setSpecimen] = useState(defaultSpecimen)
   const { toast, notify } = useToast()
 
-  const view: RouteView = resolveView(route.hash)
   // The landing is an immersive, always-dark stage over the WebGL owl: no navbar, dark tokens.
   const isLanding = view === 'overview'
   const showNavbar = !isLanding
@@ -81,33 +75,7 @@ export default function App() {
   const activeItem = findItem(library.items, overlayItemId(overlay))
   const rawAccent = accent.selected === 'orange' ? orange(activeTheme) : accent.selected
 
-  useEffect(() => {
-    function handleHash() {
-      setRoute({ hash: readHash(), focus: true })
-      setMenuOpen(false)
-      dismissOverlay()
-    }
-    window.addEventListener('hashchange', handleHash)
-    return () => window.removeEventListener('hashchange', handleHash)
-  }, [dismissOverlay])
-
   useTypographyFonts(library.items)
-
-  useLayoutEffect(() => {
-    const categoriesHash = route.hash === CATEGORIES_ANCHOR_ID
-    if (!route.focus && !categoriesHash) return
-    const target = document.getElementById(
-      categoriesHash ? CATEGORIES_ANCHOR_ID : VIEW_TITLE_ID,
-    )
-    target?.focus({ preventScroll: true })
-    if (categoriesHash) {
-      target?.scrollIntoView({
-        behavior: route.focus && !prefersReducedMotion() ? 'smooth' : 'instant',
-      })
-    } else {
-      window.scrollTo(0, 0)
-    }
-  }, [route])
 
   function persistLibrary(next: VaultLibrary, message: string) {
     setLibrary(next)
@@ -138,9 +106,7 @@ export default function App() {
   function handleSameRouteClick(event: MouseEvent<HTMLAnchorElement>, id: string) {
     if (!isPlainLeftClick(event)) return
     setMenuOpen(false)
-    if (location.hash === `#${id}`) {
-      setRoute({ hash: id, focus: true })
-    }
+    reselect(id)
   }
 
   return (

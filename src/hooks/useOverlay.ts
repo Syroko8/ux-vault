@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { VIEW_TITLE_ID } from '../constants/dom'
 import type { OverlayState } from '../types/overlay'
 
@@ -17,7 +17,7 @@ interface OverlayApi {
   close: () => void
   /**
    * Closes the dialog WITHOUT restoring focus, for navigation, where the route's own focus
-   * handling takes over. Stable across renders so a once-subscribed listener can call it.
+   * handling takes over.
    */
   dismiss: () => void
 }
@@ -62,7 +62,9 @@ export function useOverlay(): OverlayApi {
     setOverlay(null)
   }
 
-  const dismiss = useCallback(() => setOverlay(null), [])
+  function dismiss() {
+    setOverlay(null)
+  }
 
   return { overlay, open, switchTo, close, dismiss }
 }
