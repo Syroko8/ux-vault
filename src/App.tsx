@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type MouseEvent } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { Navbar } from './components/layout/Navbar'
 import { AccentModal } from './components/modals/AccentModal'
 import { InspectorModal } from './components/modals/InspectorModal'
@@ -7,48 +7,20 @@ import { OverviewPage } from './components/overview/OverviewPage'
 import { ConfirmModal } from './components/ui/ConfirmModal'
 import { Toast } from './components/ui/Toast'
 import { CategoryWorkspace } from './components/workspace/CategoryWorkspace'
+import { useAppearance } from './hooks/useAppearance'
 import { useHashRoute } from './hooks/useHashRoute'
+import { useLibrary } from './hooks/useLibrary'
 import { useOverlay } from './hooks/useOverlay'
 import { useToast } from './hooks/useToast'
 import { useTypographyFonts } from './hooks/useTypographyFonts'
-import {
-  createNewTagSchema,
-  type CategoryId,
-  type Theme,
-  type VaultItem,
-  type VaultLibrary,
-} from './schemas/vaultSchema'
 import { overlayItemId } from './types/overlay'
-import {
-  accentKey,
-  accentTokens,
-  libraryKey,
-  orange,
-  readAccent,
-  readLibrary,
-  readLocal,
-  themeKey,
-  writeLocal,
-} from './utils/appearance'
 import { isPlainLeftClick } from './utils/events'
 import { defaultSpecimen } from './utils/fonts'
-import {
-  countByCategory,
-  findItem,
-  itemsInCategory,
-  withFavoriteToggled,
-  withItemSaved,
-  withTag,
-  withoutItem,
-} from './utils/library'
+import { countByCategory, findItem, itemsInCategory } from './utils/library'
 import { defaultFormCategory } from './utils/routing'
 
 export default function App() {
-  const [library, setLibrary] = useState<VaultLibrary>(readLibrary)
-  const [theme, setTheme] = useState<Theme>(() =>
-    readLocal(themeKey) === 'dark' ? 'dark' : 'light',
-  )
-  const [accent, setAccent] = useState(readAccent)
+  const { toast, notify } = useToast()
   const [menuOpen, setMenuOpen] = useState(false)
   const {
     overlay,
@@ -64,44 +36,18 @@ export default function App() {
       dismissOverlay()
     },
   })
-  const [specimen, setSpecimen] = useState(defaultSpecimen)
-  const { toast, notify } = useToast()
-
   // The landing is an immersive, always-dark stage over the WebGL owl: no navbar, dark tokens.
   const isLanding = view === 'overview'
   const showNavbar = !isLanding
-  const activeTheme: Theme = isLanding ? 'dark' : theme
+  const { theme, activeTheme, accent, rawAccent, accentStyle, toggleTheme, updateAccent } =
+    useAppearance({ isLanding, notify })
+  const { library, addTag, toggleFavorite, saveItem, deleteItem } = useLibrary({ notify })
+  const [specimen, setSpecimen] = useState(defaultSpecimen)
+
   const counts = countByCategory(library.items)
   const activeItem = findItem(library.items, overlayItemId(overlay))
-  const rawAccent = accent.selected === 'orange' ? orange(activeTheme) : accent.selected
 
   useTypographyFonts(library.items)
-
-  function persistLibrary(next: VaultLibrary, message: string) {
-    setLibrary(next)
-    notify(
-      writeLocal(libraryKey, JSON.stringify(next))
-        ? message
-        : `${message}. Browser storage is unavailable; changes last for this session.`,
-    )
-  }
-
-  function handleAddTag(category: CategoryId, input: string): string | null {
-    const existing = library.tagsByCategory[category]
-    const parsed = createNewTagSchema(existing).safeParse(input)
-    if (!parsed.success) {
-      return parsed.error.issues[0]?.message ?? 'Enter a valid tag name.'
-    }
-    persistLibrary(withTag(library, category, parsed.data), `Added ${parsed.data}`)
-    return null
-  }
-
-  function handleToggleFavorite(item: VaultItem) {
-    persistLibrary(
-      withFavoriteToggled(library, item.id),
-      item.favorite ? 'Removed from favorites' : 'Added to favorites',
-    )
-  }
 
   function handleSameRouteClick(event: MouseEvent<HTMLAnchorElement>, id: string) {
     if (!isPlainLeftClick(event)) return
@@ -113,7 +59,7 @@ export default function App() {
     <div
       className="app"
       data-theme={activeTheme}
-      style={accentTokens(rawAccent, activeTheme) as CSSProperties}
+      style={accentStyle}
     >
       {showNavbar && (
         <Navbar
@@ -125,13 +71,7 @@ export default function App() {
           onCloseMenu={() => setMenuOpen(false)}
           onSameRouteClick={handleSameRouteClick}
           onOpenAccent={(trigger) => openOverlay({ kind: 'accent' }, trigger)}
-          onToggleTheme={() => {
-            const nextTheme: Theme = theme === 'light' ? 'dark' : 'light'
-            setTheme(nextTheme)
-            if (!writeLocal(themeKey, nextTheme)) {
-              notify('Theme changed for this session only.')
-            }
-          }}
+          onToggleTheme={toggleTheme}
           onOpenAdd={(trigger) => openOverlay({ kind: 'add' }, trigger)}
         />
       )}
@@ -151,9 +91,9 @@ export default function App() {
             specimen={specimen}
             onChangeSpecimen={setSpecimen}
             onOpenAdd={() => openOverlay({ kind: 'add' })}
-            onAddTag={(tag) => handleAddTag(view, tag)}
+            onAddTag={(tag) => addTag(view, tag)}
             onInspect={(item) => openOverlay({ kind: 'inspect', id: item.id })}
-            onToggleFavorite={handleToggleFavorite}
+            onToggleFavorite={toggleFavorite}
             notify={notify}
           />
         )}
@@ -164,14 +104,7 @@ export default function App() {
           accent={accent}
           theme={theme}
           toastMessage={toast}
-          onUpdate={(next) => {
-            setAccent(next)
-            if (!writeLocal(accentKey, JSON.stringify(next))) {
-              notify(
-                'Accent changed for this session only. Browser storage is unavailable.',
-              )
-            }
-          }}
+          onUpdate={updateAccent}
           onClose={closeOverlay}
         />
       )}
@@ -182,14 +115,11 @@ export default function App() {
           initialCategory={defaultFormCategory(view)}
           tagsByCategory={library.tagsByCategory}
           toastMessage={toast}
-          onAddTag={handleAddTag}
+          onAddTag={addTag}
           notify={notify}
           onClose={closeOverlay}
           onSave={(savedItem) => {
-            persistLibrary(
-              withItemSaved(library, savedItem, activeItem ? 'update' : 'create'),
-              activeItem ? 'Entry updated' : 'Entry added',
-            )
+            saveItem(savedItem, activeItem ? 'update' : 'create')
             closeOverlay()
           }}
         />
@@ -201,7 +131,7 @@ export default function App() {
           specimen={specimen}
           toastMessage={toast}
           onClose={closeOverlay}
-          onToggleFavorite={() => handleToggleFavorite(activeItem)}
+          onToggleFavorite={() => toggleFavorite(activeItem)}
           onEdit={() => switchOverlay({ kind: 'edit', id: activeItem.id })}
           onDelete={() => switchOverlay({ kind: 'delete', id: activeItem.id })}
           notify={notify}
@@ -217,7 +147,7 @@ export default function App() {
           toastMessage={toast}
           onCancel={() => switchOverlay({ kind: 'inspect', id: activeItem.id })}
           onConfirm={() => {
-            persistLibrary(withoutItem(library, activeItem.id), 'Entry deleted')
+            deleteItem(activeItem.id)
             closeOverlay()
           }}
         />
