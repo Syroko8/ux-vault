@@ -15,6 +15,8 @@ import { ConfirmModal } from './components/ui/ConfirmModal'
 import { Toast } from './components/ui/Toast'
 import { CategoryWorkspace } from './components/workspace/CategoryWorkspace'
 import { CATEGORIES_ANCHOR_ID, VIEW_TITLE_ID } from './constants/dom'
+import { useToast } from './hooks/useToast'
+import { useTypographyFonts } from './hooks/useTypographyFonts'
 import {
   createNewTagSchema,
   type CategoryId,
@@ -36,7 +38,7 @@ import {
   writeLocal,
 } from './utils/appearance'
 import { isPlainLeftClick } from './utils/events'
-import { defaultSpecimen, loadFont } from './utils/fonts'
+import { defaultSpecimen } from './utils/fonts'
 import {
   countByCategory,
   findItem,
@@ -62,9 +64,8 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [overlay, setOverlay] = useState<OverlayState | null>(null)
   const [specimen, setSpecimen] = useState(defaultSpecimen)
-  const [toast, setToast] = useState('')
+  const { toast, notify } = useToast()
 
-  const toastTimerRef = useRef(0)
   const openerRef = useRef<HTMLElement | null>(null)
   const restoreFocusRef = useRef(false)
 
@@ -84,17 +85,10 @@ export default function App() {
       setOverlay(null)
     }
     window.addEventListener('hashchange', handleHash)
-    return () => {
-      window.removeEventListener('hashchange', handleHash)
-      window.clearTimeout(toastTimerRef.current)
-    }
+    return () => window.removeEventListener('hashchange', handleHash)
   }, [])
 
-  useEffect(() => {
-    library.items.forEach((item) => {
-      if (item.category === 'typography') loadFont(item.googleFont)
-    })
-  }, [library.items])
+  useTypographyFonts(library.items)
 
   useLayoutEffect(() => {
     const categoriesHash = route.hash === CATEGORIES_ANCHOR_ID
@@ -111,12 +105,6 @@ export default function App() {
       window.scrollTo(0, 0)
     }
   }, [route])
-
-  function notify(message: string) {
-    window.clearTimeout(toastTimerRef.current)
-    setToast(message)
-    toastTimerRef.current = window.setTimeout(() => setToast(''), 3800)
-  }
 
   function persistLibrary(next: VaultLibrary, message: string) {
     setLibrary(next)
