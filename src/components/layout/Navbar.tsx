@@ -1,9 +1,8 @@
 import { useRef, type MouseEvent } from 'react'
 import { CATEGORIES } from '../../data/seedData'
-import type { CategoryId, Theme } from '../../schemas/vaultSchema'
+import type { Theme } from '../../schemas/vaultSchema'
+import type { RouteView } from '../../types/routing'
 import { Icon } from '../ui/Icon'
-
-export type RouteView = 'overview' | CategoryId
 
 const NAV_ITEMS: ReadonlyArray<{ id: RouteView; label: string }> = [
   { id: 'overview', label: 'Overview' },

@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { prefersReducedMotion } from '../../utils/motion'
 
 export interface RadialMenuItem {
   id: string
@@ -42,7 +43,6 @@ const LANDING = 11
 const VIEW_SLACK = 24
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * Radial "dial" selector: names sit on an arc around a hub and rotate up or down with the
@@ -112,7 +112,7 @@ export function RadialMenu({
   const goTo = useCallback(
     (index: number) => {
       targetRef.current = clamp(index, 0, last)
-      if (reducedMotion()) apply(targetRef.current)
+      if (prefersReducedMotion()) apply(targetRef.current)
       else animate()
     },
     [animate, apply, last],

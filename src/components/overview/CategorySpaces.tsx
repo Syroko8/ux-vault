@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { CATEGORIES_ANCHOR_ID } from '../../constants/dom'
 import { CATEGORIES } from '../../data/seedData'
 import type { CategoryId } from '../../schemas/vaultSchema'
 import { Icon } from '../ui/Icon'
@@ -104,7 +105,7 @@ export function CategorySpaces({ counts, onActiveCategoryChange, hubRef }: Categ
 
   return (
     // `#categories` is the Explore button's target: the whole section lands at the top of the view.
-    <section id="categories" tabIndex={-1} className="spaces" aria-labelledby="spaces-title">
+    <section id={CATEGORIES_ANCHOR_ID} tabIndex={-1} className="spaces" aria-labelledby="spaces-title">
       <div className="wrap section-pad spaces-layout">
         <div className="spaces-head">
           <h2 id="spaces-title" className="sr-only">

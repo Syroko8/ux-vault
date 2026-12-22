@@ -1,4 +1,7 @@
 import type { MouseEvent, RefObject } from 'react'
+import { CATEGORIES_ANCHOR_ID, VIEW_TITLE_ID } from '../../constants/dom'
+import { isPlainLeftClick } from '../../utils/events'
+import { prefersReducedMotion } from '../../utils/motion'
 import { Icon } from '../ui/Icon'
 
 interface HeroSectionProps {
@@ -14,30 +17,20 @@ interface HeroSectionProps {
  */
 export function HeroSection({ total, runwayRef }: HeroSectionProps) {
   function handleExploreClick(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey ||
-      event.button !== 0
-    ) {
-      return
-    }
+    if (!isPlainLeftClick(event)) return
     event.preventDefault()
-    window.history.pushState(null, '', '#categories')
-    const target = document.getElementById('categories')
+    window.history.pushState(null, '', `#${CATEGORIES_ANCHOR_ID}`)
+    const target = document.getElementById(CATEGORIES_ANCHOR_ID)
     target?.focus({ preventScroll: true })
     target?.scrollIntoView({
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'auto'
-        : 'smooth',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       block: 'start',
     })
   }
 
   return (
     <div ref={runwayRef} className="hero-runway">
-      <section className="hero" aria-labelledby="view-title">
+      <section className="hero" aria-labelledby={VIEW_TITLE_ID}>
         <p className="sr-only">
           A glowing 3D owl composed of ASCII characters fills the screen. Scrolling flies
           through it toward the categories.
@@ -45,13 +38,17 @@ export function HeroSection({ total, runwayRef }: HeroSectionProps) {
 
         <div className="hero-fade hero-copy">
           <div className="hero-heading">
-            <h1 id="view-title" className="hero-title" tabIndex={-1}>
+            <h1 id={VIEW_TITLE_ID} className="hero-title" tabIndex={-1}>
               UX <span>VAULT</span>
             </h1>
           </div>
 
           <div className="hero-note">
-            <a className="explore" href="#categories" onClick={handleExploreClick}>
+            <a
+              className="explore"
+              href={`#${CATEGORIES_ANCHOR_ID}`}
+              onClick={handleExploreClick}
+            >
               <span>Explore categories</span>
               <span className="explore-arrow">
                 <Icon name="down" size={17} />

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { VIEW_TITLE_ID } from '../../constants/dom'
 import { CATEGORIES } from '../../data/seedData'
 import {
   createNewTagSchema,
@@ -126,11 +127,11 @@ export function CategoryWorkspace({
   }
 
   return (
-    <section className="wrap section-pad workspace" aria-labelledby="view-title">
+    <section className="wrap section-pad workspace" aria-labelledby={VIEW_TITLE_ID}>
       <p className="eyebrow text-accent">The library / {cat.index}</p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 id="view-title" className="section-title" tabIndex={-1}>
+          <h1 id={VIEW_TITLE_ID} className="section-title" tabIndex={-1}>
             {cat.label}
           </h1>
           <p className="mt-3 text-muted">{cat.subtitle}</p>

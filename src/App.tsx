@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from 'react'
-import { Navbar, type RouteView } from './components/layout/Navbar'
+import { Navbar } from './components/layout/Navbar'
 import { AccentModal } from './components/modals/AccentModal'
 import { InspectorModal } from './components/modals/InspectorModal'
 import { ItemFormModal } from './components/modals/ItemFormModal'
@@ -14,7 +14,7 @@ import { OverviewPage } from './components/overview/OverviewPage'
 import { ConfirmModal } from './components/ui/ConfirmModal'
 import { Toast } from './components/ui/Toast'
 import { CategoryWorkspace } from './components/workspace/CategoryWorkspace'
-import { CATEGORIES } from './data/seedData'
+import { CATEGORIES_ANCHOR_ID, VIEW_TITLE_ID } from './constants/dom'
 import {
   createNewTagSchema,
   type CategoryId,
@@ -22,10 +22,11 @@ import {
   type VaultItem,
   type VaultLibrary,
 } from './schemas/vaultSchema'
+import { overlayItemId, type OverlayState } from './types/overlay'
+import type { RouteView } from './types/routing'
 import {
   accentKey,
   accentTokens,
-  createSampleLibrary,
   libraryKey,
   orange,
   readAccent,
@@ -34,16 +35,19 @@ import {
   themeKey,
   writeLocal,
 } from './utils/appearance'
+import { isPlainLeftClick } from './utils/events'
 import { defaultSpecimen, loadFont } from './utils/fonts'
-
-type OverlayState =
-  | { kind: 'accent' | 'reset' | 'add' }
-  | { kind: 'inspect' | 'edit' | 'delete'; id: string }
-
-const ROUTE_IDS: ReadonlyArray<RouteView> = [
-  'overview',
-  ...CATEGORIES.map((c) => c.id),
-]
+import {
+  countByCategory,
+  findItem,
+  itemsInCategory,
+  withFavoriteToggled,
+  withItemSaved,
+  withTag,
+  withoutItem,
+} from './utils/library'
+import { prefersReducedMotion } from './utils/motion'
+import { defaultFormCategory, readHash, resolveView } from './utils/routing'
 
 export default function App() {
   const [library, setLibrary] = useState<VaultLibrary>(readLibrary)
@@ -52,7 +56,7 @@ export default function App() {
   )
   const [accent, setAccent] = useState(readAccent)
   const [route, setRoute] = useState(() => ({
-    hash: location.hash.slice(1),
+    hash: readHash(),
     focus: false,
   }))
   const [menuOpen, setMenuOpen] = useState(false)
@@ -64,26 +68,18 @@ export default function App() {
   const openerRef = useRef<HTMLElement | null>(null)
   const restoreFocusRef = useRef(false)
 
-  const view: RouteView = ROUTE_IDS.find((id) => id === route.hash) ?? 'overview'
+  const view: RouteView = resolveView(route.hash)
   // The landing is an immersive, always-dark stage over the WebGL owl: no navbar, dark tokens.
   const isLanding = view === 'overview'
   const showNavbar = !isLanding
   const activeTheme: Theme = isLanding ? 'dark' : theme
-  const counts = Object.fromEntries(
-    CATEGORIES.map((c) => [
-      c.id,
-      library.items.filter((i) => i.category === c.id).length,
-    ]),
-  ) as Record<CategoryId, number>
-  const activeItem =
-    overlay && 'id' in overlay
-      ? library.items.find((item) => item.id === overlay.id)
-      : undefined
+  const counts = countByCategory(library.items)
+  const activeItem = findItem(library.items, overlayItemId(overlay))
   const rawAccent = accent.selected === 'orange' ? orange(activeTheme) : accent.selected
 
   useEffect(() => {
     function handleHash() {
-      setRoute({ hash: location.hash.slice(1), focus: true })
+      setRoute({ hash: readHash(), focus: true })
       setMenuOpen(false)
       setOverlay(null)
     }
@@ -101,16 +97,15 @@ export default function App() {
   }, [library.items])
 
   useLayoutEffect(() => {
-    const categoriesHash = route.hash === 'categories'
+    const categoriesHash = route.hash === CATEGORIES_ANCHOR_ID
     if (!route.focus && !categoriesHash) return
-    const target = document.getElementById(categoriesHash ? 'categories' : 'view-title')
+    const target = document.getElementById(
+      categoriesHash ? CATEGORIES_ANCHOR_ID : VIEW_TITLE_ID,
+    )
     target?.focus({ preventScroll: true })
     if (categoriesHash) {
       target?.scrollIntoView({
-        behavior:
-          route.focus && !matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 'smooth'
-            : 'instant',
+        behavior: route.focus && !prefersReducedMotion() ? 'smooth' : 'instant',
       })
     } else {
       window.scrollTo(0, 0)
@@ -147,7 +142,7 @@ export default function App() {
     if (previousTrigger?.isConnected && previousTrigger.getClientRects().length) {
       previousTrigger.focus()
     } else {
-      document.getElementById('view-title')?.focus({ preventScroll: true })
+      document.getElementById(VIEW_TITLE_ID)?.focus({ preventScroll: true })
     }
   }, [overlay])
 
@@ -162,41 +157,19 @@ export default function App() {
     if (!parsed.success) {
       return parsed.error.issues[0]?.message ?? 'Enter a valid tag name.'
     }
-    persistLibrary(
-      {
-        ...library,
-        tagsByCategory: {
-          ...library.tagsByCategory,
-          [category]: [...existing, parsed.data],
-        },
-      },
-      `Added ${parsed.data}`,
-    )
+    persistLibrary(withTag(library, category, parsed.data), `Added ${parsed.data}`)
     return null
   }
 
   function handleToggleFavorite(item: VaultItem) {
     persistLibrary(
-      {
-        ...library,
-        items: library.items.map((i) =>
-          i.id === item.id ? { ...i, favorite: !i.favorite } : i,
-        ),
-      },
+      withFavoriteToggled(library, item.id),
       item.favorite ? 'Removed from favorites' : 'Added to favorites',
     )
   }
 
   function handleSameRouteClick(event: MouseEvent<HTMLAnchorElement>, id: string) {
-    if (
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey ||
-      event.button !== 0
-    ) {
-      return
-    }
+    if (!isPlainLeftClick(event)) return
     setMenuOpen(false)
     if (location.hash === `#${id}`) {
       setRoute({ hash: id, focus: true })
@@ -240,7 +213,7 @@ export default function App() {
           <CategoryWorkspace
             key={view}
             category={view}
-            items={library.items.filter((i) => i.category === view)}
+            items={itemsInCategory(library.items, view)}
             tags={library.tagsByCategory[view]}
             specimen={specimen}
             onChangeSpecimen={setSpecimen}
@@ -273,7 +246,7 @@ export default function App() {
       {(overlay?.kind === 'add' || overlay?.kind === 'edit') && (
         <ItemFormModal
           item={activeItem}
-          initialCategory={view === 'overview' ? 'typography' : view}
+          initialCategory={defaultFormCategory(view)}
           tagsByCategory={library.tagsByCategory}
           toastMessage={toast}
           onAddTag={handleAddTag}
@@ -281,12 +254,7 @@ export default function App() {
           onClose={closeOverlay}
           onSave={(savedItem) => {
             persistLibrary(
-              {
-                ...library,
-                items: activeItem
-                  ? library.items.map((i) => (i.id === savedItem.id ? savedItem : i))
-                  : [savedItem, ...library.items],
-              },
+              withItemSaved(library, savedItem, activeItem ? 'update' : 'create'),
               activeItem ? 'Entry updated' : 'Entry added',
             )
             closeOverlay()
@@ -307,21 +275,6 @@ export default function App() {
         />
       )}
 
-      {overlay?.kind === 'reset' && (
-        <ConfirmModal
-          title="Reset sample data?"
-          label="UX Vault / Library"
-          message="Restore the curated sample entries and default tags? This replaces your library but keeps your appearance settings."
-          confirmLabel="Restore samples"
-          toastMessage={toast}
-          onCancel={closeOverlay}
-          onConfirm={() => {
-            persistLibrary(createSampleLibrary(), 'Sample library restored')
-            closeOverlay()
-          }}
-        />
-      )}
-
       {overlay?.kind === 'delete' && activeItem && (
         <ConfirmModal
           title="Delete entry?"
@@ -331,13 +284,7 @@ export default function App() {
           toastMessage={toast}
           onCancel={() => setOverlay({ kind: 'inspect', id: activeItem.id })}
           onConfirm={() => {
-            persistLibrary(
-              {
-                ...library,
-                items: library.items.filter((i) => i.id !== activeItem.id),
-              },
-              'Entry deleted',
-            )
+            persistLibrary(withoutItem(library, activeItem.id), 'Entry deleted')
             closeOverlay()
           }}
         />
