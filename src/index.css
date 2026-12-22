@@ -92,7 +92,7 @@
   /* Landing: content layers above the fixed WebGL owl backdrop (AsciiOwlCanvas, z-index 0). */
   .landing [id] { scroll-margin-top: 0; }
   /* Tall runway + sticky full-viewport stage. OwlBackdrop writes --hero-out (0 → 1) on the runway. */
-  .hero-runway { position: relative; height: 300vh; }
+  .hero-runway { position: relative; height: 340vh; }
   .hero { --focus: var(--accent-hero); position: sticky; top: 0; z-index: 1; height: 100svh; overflow: hidden; color: #f8f5f1; }
   .hero-fade { opacity: calc(1 - var(--hero-out, 0)); transform: translateY(calc(var(--hero-out, 0) * -24px)); will-change: opacity, transform; }
   .hero-runway[data-hero-hidden] .hero-fade { visibility: hidden; }

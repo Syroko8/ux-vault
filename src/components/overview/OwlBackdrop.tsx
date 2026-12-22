@@ -8,7 +8,7 @@ const BACKDROP = '#09090b'
 const HERO_ORIGIN: [number, number] = [0.5, 0.5]
 const SCALE_DESKTOP = 1.3
 const SCALE_MOBILE = 0.95
-/** Hero copy and HUD fade out over the first part of the runway (phase 1). */
+/** Hero copy and HUD fade out over the first part of the runway; the owl holds still until 0.32. */
 const TEXT_FADE_END = 0.22
 /** Category hover only re-forms the particles once the fly-through has fully settled. */
 const MORPH_MIN_PROGRESS = 0.92

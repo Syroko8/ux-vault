@@ -54,13 +54,12 @@ const SHOCK_LIFE = 0.75;
 
 /*
  * Coreografía del scroll (sobre `smoothScroll`, 0 → 1), en fases separadas:
- *   0.00 – 0.22  Inclinación: el búho queda intacto y la cámara se adelanta un poco.
- *   0.18 – 0.80  Vuelo 3D: la cámara avanza y las partículas se expanden radialmente más allá de la lente.
+ *   0.00 – 0.32  Reposo: el título se desvanece (0 – 0.22) y el búho queda quieto e intacto un poco más.
+ *   0.32 – 0.80  Vuelo 3D: la cámara avanza y las partículas se expanden radialmente más allá de la lente.
  *   0.80 – 1.00  Asentamiento: las partículas decaen en un polvo ambiental tenue.
  * El morph de categoría solo se permite en la fase de asentamiento.
  */
-const PHASE_LEAN_END = 0.22;
-const PHASE_FLY_START = 0.18;
+const PHASE_FLY_START = 0.32;
 const PHASE_FLY_END = 0.8;
 const SCROLL_DAMPING = 4.5;
 const AMBIENT_DIM = 0.2; // brillo del polvo de fondo
@@ -782,10 +781,9 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
 
       const aspect = canvas.width / Math.max(1, canvas.height);
       const baseDist = (aspect < 1 ? 4.3 : 3.15) / scale;
-      // Inclinación suave y luego avance de cámara a través del búho; retrocede al asentarse
-      const lean = smoothstep(0, PHASE_LEAN_END, scroll);
+      // La cámara no se mueve hasta que el título se ha ido; luego avanza a través del búho y retrocede al asentarse
       const fly = smoothstep(PHASE_FLY_START, PHASE_FLY_END, scroll);
-      const push = (lean * 0.22 + fly * 0.95) * (1 - settle);
+      const push = fly * 1.17 * (1 - settle);
       camDist = Math.max(1.2, baseDist - push);
 
       const cy = Math.cos(camAngles.yaw), sy = Math.sin(camAngles.yaw);
@@ -840,7 +838,7 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
 
       shocks = shocks.filter((s) => simTime - s.at < SHOCK_LIFE);
 
-      const fingerR = 0.24;
+      const fingerR = 0.12;
       const fingerR2 = fingerR * fingerR;
       let eyeProximity = 0;
 
