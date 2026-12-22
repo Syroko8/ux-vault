@@ -1,41 +1,35 @@
 import { useRef, useState } from 'react'
 import type { CategoryId } from '../../schemas/vaultSchema'
 import { Footer } from '../layout/Footer'
-import { CategoryGrid } from './CategoryGrid'
+import { CategorySpaces } from './CategorySpaces'
 import { HeroSection } from './HeroSection'
 import { OwlBackdrop } from './OwlBackdrop'
 
 interface OverviewPageProps {
   counts: Record<CategoryId, number>
   total: number
-  onReset: () => void
 }
 
 /**
  * Landing overview. A fixed 3D ASCII owl backdrop sits behind a tall hero scroll runway
- * (text fade → fly-through → ambient settle). The category grid follows; once the dust has
- * settled, hovering or focusing a card re-forms the particles into its emblem.
+ * (text fade → fly-through → ambient settle). The radial category menu follows, floating over
+ * the dust; approaching it re-forms the particles into the centred category's emblem at its hub.
  */
-export function OverviewPage({ counts, total, onReset }: OverviewPageProps) {
+export function OverviewPage({ counts, total }: OverviewPageProps) {
   const [activeCategory, setActiveCategory] = useState<CategoryId | null>(null)
   const runwayRef = useRef<HTMLDivElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
+  const hubRef = useRef<HTMLDivElement>(null)
 
   return (
     <div className="landing">
-      <OwlBackdrop
-        activeCategory={activeCategory}
-        runwayRef={runwayRef}
-        stageRef={stageRef}
-      />
+      <OwlBackdrop activeCategory={activeCategory} runwayRef={runwayRef} hubRef={hubRef} />
       <HeroSection total={total} runwayRef={runwayRef} />
-      <CategoryGrid
+      <CategorySpaces
         counts={counts}
-        activeCategory={activeCategory}
         onActiveCategoryChange={setActiveCategory}
-        stageRef={stageRef}
+        hubRef={hubRef}
       />
-      <Footer total={total} onReset={onReset} />
+      <Footer total={total} />
     </div>
   )
 }

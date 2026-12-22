@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { ICON_PATHS } from '../ui/iconPaths';
 
 export type VaultCategory = 'none' | 'typography' | 'components' | 'skills' | 'palettes';
 
@@ -26,6 +27,11 @@ export interface AsciiOwlCanvasProps {
   heroOrigin?: [number, number];
   /** Posición [x, y] (0..1) del símbolo al hacer hover en el menú inferior. */
   menuOrigin?: [number, number];
+  /**
+   * Integración: altura del símbolo de categoría como fracción de la altura del viewport
+   * (p. ej. 0.3). Sin definir mantiene el tamaño original del componente.
+   */
+  menuSize?: number;
   /** Escala general del búho (0.6 a 1.5). */
   scale?: number;
   /** Intensidad del volumen 3D en el eje Z (0.2 a 1.5). */
@@ -70,6 +76,7 @@ const AMBIENT_DIM = 0.2; // brillo del polvo de fondo
 const MORPH_DIM = 0.62;  // brillo del emblema de categoría (sutil tras las tarjetas)
 const OWL_FADE_SPAN = 0.06;  // el vuelo se desvanece en [FLY_END - span, FLY_END] antes del cambio de modo
 const DUST_FADE_SPAN = 0.1;  // el polvo aparece en [FLY_END, FLY_END + span] tras el cambio de modo
+const EMBLEM_EXTENT = 1.65;  // lado en mundo del lienzo de cada símbolo (ver generateCategoryTarget)
 
 const DEFAULT_EYES: EyeSpot[] = [
   { x: 0.28, y: 0.50, radius: 0.085 },
@@ -377,47 +384,18 @@ function generateCategoryTarget(
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('Aa', size / 2, size / 2 + 4);
-  } else if (cat === 'components') {
-    // Rejilla modular tipo Bento UI
-    g.lineWidth = 7;
-    g.strokeRect(24, 24, 50, 50);
-    g.fillRect(86, 24, 50, 50);
-    g.fillRect(24, 86, 112, 46);
-  } else if (cat === 'skills') {
-    // Red de nodos / estrella IA
-    const pts: Array<[number, number]> = [
-      [80, 26], [134, 80], [80, 134], [26, 80], [80, 80],
-    ];
-    g.lineWidth = 6;
-    for (let i = 0; i < 4; i++) {
-      g.beginPath();
-      g.moveTo(pts[i][0], pts[i][1]);
-      g.lineTo(pts[(i + 1) % 4][0], pts[(i + 1) % 4][1]);
-      g.stroke();
-      g.beginPath();
-      g.moveTo(pts[4][0], pts[4][1]);
-      g.lineTo(pts[i][0], pts[i][1]);
-      g.stroke();
-    }
-    for (const [px, py] of pts) {
-      g.beginPath();
-      g.arc(px, py, 13, 0, Math.PI * 2);
-      g.fill();
-    }
-  } else if (cat === 'palettes') {
-    // Discos cromáticos solapados
-    const circles: Array<[number, number, number]> = [
-      [62, 66, 34], [100, 66, 34], [81, 102, 34],
-    ];
-    g.lineWidth = 8;
-    for (const [cx, cy, r] of circles) {
-      g.beginPath();
-      g.arc(cx, cy, r, 0, Math.PI * 2);
-      g.stroke();
-    }
-    g.beginPath();
-    g.arc(81, 78, 16, 0, Math.PI * 2);
-    g.fill();
+  } else {
+    // Integración: los demás símbolos reutilizan los iconos de la barra de navegación
+    // (trazos SVG 24×24 con extremos redondeados), escalados al lienzo de muestreo.
+    const k = 5.6;
+    g.save();
+    g.translate(size / 2 - 12 * k, size / 2 - 12 * k);
+    g.scale(k, k);
+    g.lineWidth = 1.9;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.stroke(new Path2D(ICON_PATHS[cat]));
+    g.restore();
   }
 
   const data = g.getImageData(0, 0, size, size).data;
@@ -711,6 +689,8 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
     const fovY = (38 * Math.PI) / 180;
     let camDist = 3.4;
     let camEye: [number, number, number] = [0, 0, 3.4];
+    // Escala del símbolo para que ocupe `menuSize` del alto del viewport con la cámara asentada.
+    let menuWorldScale = 1;
 
     const initGL = (data: ParticleCloud) => {
       prog = compileProgram(gl, VERT_SRC, FRAG_SRC);
@@ -795,6 +775,9 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
 
       const aspect = canvas.width / Math.max(1, canvas.height);
       const baseDist = (aspect < 1 ? 4.3 : 3.15) / scale;
+      menuWorldScale = p.menuSize
+        ? clamp((p.menuSize * 2 * baseDist * Math.tan(fovY / 2)) / EMBLEM_EXTENT, 0.1, 1.5)
+        : 1;
       // La cámara no se mueve hasta que el título se ha ido; luego avanza a través del búho y retrocede al asentarse
       const fly = smoothstep(PHASE_FLY_START, PHASE_FLY_END, scroll);
       const push = fly * 1.17 * (1 - settle);
@@ -915,9 +898,9 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
         }
 
         if (dustMode && morphAmount > 0.001) {
-          tx = tx * (1 - morphAmount) + catArr[i3] * morphAmount;
-          ty = ty * (1 - morphAmount) + catArr[i3 + 1] * morphAmount;
-          tz = tz * (1 - morphAmount) + catArr[i3 + 2] * morphAmount;
+          tx = tx * (1 - morphAmount) + catArr[i3] * menuWorldScale * morphAmount;
+          ty = ty * (1 - morphAmount) + catArr[i3 + 1] * menuWorldScale * morphAmount;
+          tz = tz * (1 - morphAmount) + catArr[i3 + 2] * menuWorldScale * morphAmount;
         }
 
         let x = posEnergy[i4];
@@ -1035,7 +1018,9 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
       gl.bindTexture(gl.TEXTURE_2D, atlasTex);
 
       const focal = (canvas.height * 0.5) / Math.tan(fovY / 2);
-      const pointScale = cloud.cellWorldSize * 1.68 * focal;
+      // Integración: un símbolo reducido usa glifos algo más finos para conservar su forma.
+      const glyphScale = 1 - morphAmount * (1 - clamp(Math.sqrt(menuWorldScale), 0.5, 1));
+      const pointScale = cloud.cellWorldSize * 1.68 * focal * glyphScale;
 
       gl.uniformMatrix4fv(uni.uViewProj, false, vp);
       gl.uniform2f(uni.uShift, shiftX, shiftY);
@@ -1099,7 +1084,7 @@ export function AsciiOwlCanvas(props: AsciiOwlCanvasProps) {
       if (reduceMotion.matches) return;
       // Evita interferir al hacer clic en enlaces o botones
       const target = e.target as HTMLElement | null;
-      if (target?.closest('a, button, input, textarea')) return;
+      if (target?.closest('a, button, input, textarea, [role="listbox"]')) return;
       if (hasPointerWorld && pointerWorld) {
         shocks.push({
           x: pointerWorld[0],

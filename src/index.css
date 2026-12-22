@@ -105,11 +105,8 @@
     0% { opacity: 0; transform: translateY(18px); }
     100% { opacity: 1; transform: translateY(0); }
   }
-  .hero-kicker { display: flex; justify-content: center; align-items: center; gap: 9px; color: #d2ccc6; }
-  .hero-kicker > span { width: 19px; height: 1px; background: var(--accent-hero); }
   .hero-title { font: 800 clamp(52px, 9vw, 128px)/.9 var(--font-display); letter-spacing: -.072em; margin: 14px 0 0; white-space: nowrap; }
   .hero-title > span { color: var(--accent-hero); }
-  .hero-note > p { max-width: 46ch; color: #d2ccc6; font-size: clamp(15px, 1.35vw, 17px); line-height: 1.62; }
   .explore { display: inline-flex; min-height: 48px; align-items: center; gap: 16px; padding: 0 7px 0 15px; margin-top: 18px; border: 1px solid #817b80; border-radius: 6px; font-weight: 700; background: rgb(9 9 11 / .55); }
   .explore-arrow { display: grid; place-items: center; position: relative; isolation: isolate; overflow: hidden; width: 34px; height: 34px; color: var(--accent-hero); background: #242225; border-radius: 3px; }
   .explore-arrow::before { position: absolute; content: ''; inset: 0; background: currentColor; transform: translateX(-105%); opacity: .32; pointer-events: none; }
@@ -118,35 +115,48 @@
   /* Corner HUD anchored to the hero viewport. */
   .hero-hud { position: absolute; inset: 0; pointer-events: none; color: #b9b2ad; letter-spacing: .075em; }
   .hero-hud > span { position: absolute; white-space: nowrap; animation: heroContent 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both; }
-  .hud-tl, .hud-bl { left: clamp(16px, 3.5vw, 44px); }
+  .hud-tl { left: clamp(16px, 3.5vw, 44px); }
   .hud-tr, .hud-br { right: clamp(16px, 3.5vw, 44px); }
   .hud-tl, .hud-tr { top: clamp(16px, 3.2vh, 32px); }
-  .hud-bl, .hud-br { bottom: clamp(16px, 3.2vh, 32px); }
+  .hud-br { bottom: clamp(16px, 3.2vh, 32px); }
   .hud-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent-hero); vertical-align: middle; }
   .hero-footer-mark { color: var(--accent-hero); padding-right: 7px; }
-  @media (max-width: 640px) { .hud-tl { display: none; } }
+  @media (max-width: 640px) { .hud-tr { display: none; } }
 
-  /* Curtain over the settled dust: dark top-to-bottom scrim keeps heading, copy and cards readable. */
-  .catalog { position: relative; z-index: 10; margin-top: -24px; border-top-left-radius: 1.5rem; border-top-right-radius: 1.5rem; border-top: 1px solid var(--edge);
-    background: linear-gradient(to bottom, var(--canvas) 0, color-mix(in srgb, var(--canvas) 74%, transparent) 280px, color-mix(in srgb, var(--canvas) 45%, transparent) 100%); }
-  .catalog-layout { display: grid; }
-  .catalog-head { grid-column: 1 / -1; }
-  .catalog-stage { display: none; }
-  .stage-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); transition: background-color 200ms ease, box-shadow 200ms ease; }
-  .stage-dot.is-live { background: var(--accent-hero); box-shadow: 0 0 10px var(--accent-hero); }
+  /* Transparent section: the radial menu floats directly over the settled glyph dust. */
+  .spaces { position: relative; z-index: 10; }
+  .spaces-layout { display: grid; min-height: 100svh; align-content: start; gap: clamp(24px, 5vh, 56px); }
+  .spaces:focus { outline: none; }
+  .spaces-lede { max-width: 30ch; color: var(--muted); font-size: clamp(17px, 1.5vw, 21px); line-height: 1.6; }
+  .spaces-head, .radial-details { text-shadow: 0 0 22px var(--canvas), 0 0 6px var(--canvas); }
+  .spaces-menu { justify-self: center; width: 100%; display: grid; justify-items: center; }
   @media (min-width: 1100px) {
-    .catalog-layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: clamp(32px, 4vw, 64px); }
-    .catalog-stage { display: flex; position: sticky; top: 19vh; align-self: start; height: 62vh; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: 12px; color: var(--muted); letter-spacing: .075em; border-bottom: 1px solid var(--edge); }
+    .spaces-layout { grid-template-columns: minmax(240px, .62fr) minmax(0, 1fr); align-content: center; align-items: center; column-gap: clamp(24px, 3vw, 56px); }
+    .spaces-menu { justify-items: start; }
+  }
+
+  /* Radial dial: names orbit a hub on the right half of a circle (rotate(angle) → translate(radius)). */
+  /* The dial occupies the top 1.7 × radius (padding); the details flow underneath it on narrow screens. */
+  .radial { --wheel-r: clamp(150px, min(30vw, 38svh), 360px); --hub: calc(var(--wheel-r) * .74); --hub-x: calc(var(--hub) / 2 + 8px); --dial-h: calc(var(--wheel-r) * 1.7);
+    position: relative; padding-top: var(--dial-h); width: calc(var(--hub-x) + var(--wheel-r) + clamp(150px, 18vw, 260px)); max-width: 100%; }
+  .radial-hub { position: absolute; left: calc(var(--hub-x) - var(--hub) / 2); top: calc(var(--dial-h) / 2 - var(--hub) / 2); width: var(--hub); height: var(--hub); pointer-events: none; }
+  .radial-ring { position: absolute; inset: -6%; border: 1px dashed color-mix(in srgb, var(--edge) 70%, transparent); border-radius: 50%; opacity: .55; transition: opacity 400ms ease, transform 600ms ease; }
+  .radial-ring.is-live { opacity: 0; transform: scale(1.08); }
+  .radial-wheel { position: absolute; inset: 0 0 auto; height: var(--dial-h); z-index: 1; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 16px; }
+  .radial-wheel:active { cursor: grabbing; }
+  .radial-wheel:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; }
+  .radial-item { position: absolute; left: var(--hub-x); top: 50%; display: flex; align-items: center; gap: clamp(14px, 1.6vw, 22px); transform-origin: 0 0; white-space: nowrap;
+    font: 600 clamp(19px, 1.9vw, 28px)/1.2 var(--font-sans); letter-spacing: -.01em; color: var(--muted); cursor: pointer; text-shadow: 0 0 18px var(--canvas); will-change: transform, opacity; }
+  .radial-item.is-selected { color: var(--ink); font-weight: 700; }
+  .radial-dot { flex: none; width: .62em; height: .62em; border-radius: 50%; background: var(--accent-hero); box-shadow: 0 0 14px var(--accent-hero); }
+  .radial-details { position: relative; z-index: 2; width: min(100%, 420px); margin-top: 8px; }
+  .spaces-open { margin-top: 16px; }
+  @media (min-width: 720px) {
+    .radial-details { position: absolute; left: calc(var(--hub-x) - var(--hub) / 2); top: calc(var(--dial-h) / 2 + var(--hub) / 2 + clamp(16px, 3vh, 28px)); width: calc(var(--wheel-r) * .82); margin-top: 0; }
   }
   .section-pad { padding-block: clamp(40px, 6vw, 82px); }
   .section-title { font: 800 clamp(36px, 6vw, 68px)/.98 var(--font-display); letter-spacing: -.055em; overflow-wrap: anywhere; }
   .panel { background: var(--surface); border: 1px solid var(--edge); border-radius: 9px; box-shadow: 0 4px 10px #16100a0b; }
-  .category-card { display: block; overflow: hidden; transition: border-color 150ms ease; }
-  .category-card:hover { border-color: var(--accent-ink); }
-  .category-cover { height: clamp(120px, 17vw, 222px); position: relative; overflow: hidden; }
-  .category-cover img { width: 100%; height: 100%; object-fit: cover; }
-  .category-cover-index { position: absolute; top: 12px; left: 12px; padding: 4px 8px; background: #121216; color: #fff; border-radius: 3px; font: 500 12px/1.4 var(--font-mono); }
-  .category-arrow { display: grid; place-items: center; width: 34px; height: 34px; color: var(--accent-ink); background: var(--raised); border-radius: 4px; }
   .workspace { min-height: calc(100dvh - 69px); }
   .library-card { position: relative; border-width: 2px; border-color: transparent; border-radius: 1rem; padding: clamp(15px, 2.1vw, 24px); }
   .card-trace { position: absolute; inset: 0; pointer-events: none; }
@@ -240,7 +250,7 @@
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .hero-runway { height: 180vh; }
-    .nav-link, .nav-icon svg, .category-card, .stage-dot, .card-trace > span, .demo-switch i, .add-entry-label, .add-entry-icon { transition: none; }
+    .nav-link, .nav-icon svg, .radial-ring, .card-trace > span, .demo-switch i, .add-entry-label, .add-entry-icon { transition: none; }
     .hero-heading, .hero-note, .hero-hud > span,
     .explore:is(:hover,:focus-visible) .explore-arrow::before,
     .nav-link:is([aria-current='page'], :focus-visible, :hover) .nav-icon::after, .shimmer { animation: none; }

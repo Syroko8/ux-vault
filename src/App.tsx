@@ -235,7 +235,6 @@ export default function App() {
           <OverviewPage
             counts={counts}
             total={library.items.length}
-            onReset={() => openOverlay({ kind: 'reset' })}
           />
         ) : (
           <CategoryWorkspace
