@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { VaultItem } from '../../schemas/vaultSchema'
-import { rgb } from '../../utils/appearance'
+import { rgb } from '../../utils/color'
 import { copyText, downloadMarkdownFile, type NotifyFn } from '../../utils/clipboard'
 import { defaultSpecimen, fontFamily } from '../../utils/fonts'
 import { Icon } from '../ui/Icon'

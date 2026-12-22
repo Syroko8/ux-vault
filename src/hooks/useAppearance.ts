@@ -1,15 +1,9 @@
 import { useState, type CSSProperties } from 'react'
 import type { AccentPreference, Theme } from '../schemas/vaultSchema'
-import {
-  accentKey,
-  accentTokens,
-  orange,
-  readAccent,
-  readLocal,
-  themeKey,
-  writeLocal,
-} from '../utils/appearance'
 import type { NotifyFn } from '../utils/clipboard'
+import { accentTokens, orange } from '../utils/color'
+import { readAccent } from '../utils/hydration'
+import { accentKey, readLocal, themeKey, writeLocal } from '../utils/storage'
 
 interface AppearanceOptions {
   /** The landing is an always-dark stage: it overrides the saved theme without changing it. */

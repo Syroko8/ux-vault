@@ -5,14 +5,15 @@ import {
   type VaultItem,
   type VaultLibrary,
 } from '../schemas/vaultSchema'
-import { libraryKey, readLibrary, writeLocal } from '../utils/appearance'
 import type { NotifyFn } from '../utils/clipboard'
+import { readLibrary } from '../utils/hydration'
 import {
   withFavoriteToggled,
   withItemSaved,
   withTag,
   withoutItem,
 } from '../utils/library'
+import { libraryKey, writeLocal } from '../utils/storage'
 
 interface LibraryOptions {
   notify: NotifyFn

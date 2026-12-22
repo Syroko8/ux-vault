@@ -5,7 +5,7 @@ import {
   type AccentPreference,
   type Theme,
 } from '../../schemas/vaultSchema'
-import { orange } from '../../utils/appearance'
+import { orange } from '../../utils/color'
 import { Icon } from '../ui/Icon'
 import { Modal } from '../ui/Modal'
 
