@@ -7,20 +7,12 @@ import {
   type VaultItem,
 } from '../../schemas/vaultSchema'
 import type { NotifyFn } from '../../utils/clipboard'
+import { filterItems, type ItemFilters } from '../../utils/library'
 import { Icon } from '../ui/Icon'
 import { TagPill } from '../ui/TagPill'
-import { ComponentCard } from './ComponentCard'
-import { PaletteCard } from './PaletteCard'
-import { SkillCard } from './SkillCard'
-import { TypographyCard } from './TypographyCard'
+import { CategoryCard } from './CategoryCard'
 
-interface Filters {
-  query: string
-  tag: string
-  favorite: boolean
-}
-
-const EMPTY_FILTERS: Filters = { query: '', tag: '', favorite: false }
+const EMPTY_FILTERS: ItemFilters = { query: '', tag: '', favorite: false }
 
 interface CategoryWorkspaceProps {
   category: CategoryId
@@ -49,81 +41,19 @@ export function CategoryWorkspace({
   notify,
 }: CategoryWorkspaceProps) {
   const cat = CATEGORIES.find((c) => c.id === category)!
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const [filters, setFilters] = useState<ItemFilters>(EMPTY_FILTERS)
   const [addingTag, setAddingTag] = useState(false)
   const [tagDraft, setTagDraft] = useState('')
   const [tagError, setTagError] = useState('')
   const newTagButtonRef = useRef<HTMLButtonElement>(null)
 
-  const normalizedQuery = filters.query.trim().toLowerCase()
-  const results = items.filter((item) => {
-    if (filters.favorite && !item.favorite) return false
-    if (filters.tag && !item.tags.includes(filters.tag)) return false
-    if (!normalizedQuery) return true
-    const searchable = [
-      item.title,
-      item.description,
-      ...item.tags,
-      item.category === 'skills' ? item.filename : '',
-      item.category === 'palettes' ? item.colors.join(' ') : '',
-      item.category === 'typography' ? `${item.googleFont} ${item.pairing}` : '',
-    ]
-      .join(' ')
-      .toLowerCase()
-    return searchable.includes(normalizedQuery)
-  })
+  const results = filterItems(items, filters)
 
   function closeTagForm() {
     setAddingTag(false)
     setTagError('')
     setTagDraft('')
     newTagButtonRef.current?.focus()
-  }
-
-  function renderCard(item: VaultItem) {
-    if (item.category === 'typography') {
-      return (
-        <TypographyCard
-          key={item.id}
-          item={item}
-          specimen={specimen}
-          onToggleFavorite={() => onToggleFavorite(item)}
-          onInspect={() => onInspect(item)}
-          notify={notify}
-        />
-      )
-    }
-    if (item.category === 'components') {
-      return (
-        <ComponentCard
-          key={item.id}
-          item={item}
-          onToggleFavorite={() => onToggleFavorite(item)}
-          onInspect={() => onInspect(item)}
-          notify={notify}
-        />
-      )
-    }
-    if (item.category === 'skills') {
-      return (
-        <SkillCard
-          key={item.id}
-          item={item}
-          onToggleFavorite={() => onToggleFavorite(item)}
-          onInspect={() => onInspect(item)}
-          notify={notify}
-        />
-      )
-    }
-    return (
-      <PaletteCard
-        key={item.id}
-        item={item}
-        onToggleFavorite={() => onToggleFavorite(item)}
-        onInspect={() => onInspect(item)}
-        notify={notify}
-      />
-    )
   }
 
   return (
@@ -278,7 +208,16 @@ export function CategoryWorkspace({
 
       {results.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {results.map(renderCard)}
+          {results.map((item) => (
+            <CategoryCard
+              key={item.id}
+              item={item}
+              specimen={specimen}
+              onToggleFavorite={onToggleFavorite}
+              onInspect={onInspect}
+              notify={notify}
+            />
+          ))}
         </div>
       ) : (
         <div className="panel p-8 text-center">

@@ -63,3 +63,34 @@ export function withoutItem(library: VaultLibrary, itemId: string): VaultLibrary
     items: library.items.filter((i) => i.id !== itemId),
   }
 }
+
+export interface ItemFilters {
+  query: string
+  tag: string
+  favorite: boolean
+}
+
+/** Every searchable field of an entry, including its category-specific ones, joined and lowercased. */
+function searchableText(item: VaultItem): string {
+  return [
+    item.title,
+    item.description,
+    ...item.tags,
+    item.category === 'skills' ? item.filename : '',
+    item.category === 'palettes' ? item.colors.join(' ') : '',
+    item.category === 'typography' ? `${item.googleFont} ${item.pairing}` : '',
+  ]
+    .join(' ')
+    .toLowerCase()
+}
+
+/** Applies the starred, tag and search filters; the query is trimmed and lowercased once. */
+export function filterItems(items: VaultItem[], filters: ItemFilters): VaultItem[] {
+  const normalizedQuery = filters.query.trim().toLowerCase()
+  return items.filter((item) => {
+    if (filters.favorite && !item.favorite) return false
+    if (filters.tag && !item.tags.includes(filters.tag)) return false
+    if (!normalizedQuery) return true
+    return searchableText(item).includes(normalizedQuery)
+  })
+}
